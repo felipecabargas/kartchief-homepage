@@ -249,6 +249,34 @@
   }
   .phil-list strong { color: var(--paper); }
 
+  /* ---------- download ---------- */
+  section.download {
+    padding: 88px 0;
+    border-top: 1px solid var(--line);
+    text-align: center;
+  }
+  section.download .wrap { max-width: 620px; }
+  .download-sub {
+    font-size: 16px;
+    color: var(--ash);
+    margin: 0 0 32px;
+  }
+  .download-buttons {
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+  }
+  .download-note {
+    font-size: 13px;
+    color: var(--ash-dim);
+    line-height: 1.6;
+    max-width: 46ch;
+    margin: 0 auto;
+  }
+  .download-note strong { color: var(--ash); }
+
   /* ---------- footer ---------- */
   footer {
     padding: 56px 0 72px;
@@ -287,7 +315,7 @@
       <a href="#lap-map">Analysis</a>
       <a href="#ai-coach">AI coaching</a>
       <a href="#local">Local-first</a>
-      <a href="https://github.com/felipecabargas/KartChief">GitHub</a>
+      <a href="#download">Download</a>
     </div>
   </div>
 </nav>
@@ -302,7 +330,7 @@
       leaving your laptop.
     </p>
     <div class="cta-row">
-      <a class="btn primary" href="https://github.com/felipecabargas/KartChief">View on GitHub</a>
+      <a class="btn primary" href="#download">Download for Mac</a>
       <a class="btn ghost" href="#ai-coach">See the AI coaching</a>
     </div>
   </div>
@@ -418,6 +446,26 @@
   </div>
 </section>
 
+<section class="download" id="download">
+  <div class="wrap">
+    <p class="feature-num">Download</p>
+    <h2 class="phil-title" style="margin-bottom:12px;">Get Kart Chief for Mac.</h2>
+    <p class="download-sub">Free, unsigned, macOS only — about 140MB.</p>
+    <div class="download-buttons">
+      <a class="btn primary" href="https://github.com/felipecabargas/kartchief-homepage/releases/download/v1.0.0/kartchief-1.0.0-arm64.dmg">
+        Download for Apple Silicon
+      </a>
+      <a class="btn ghost" href="https://github.com/felipecabargas/kartchief-homepage/releases/download/v1.0.0/kartchief-1.0.0-x64.dmg">
+        Download for Intel
+      </a>
+    </div>
+    <p class="download-note">
+      Unsigned — no Apple Developer ID. On first launch, right-click the app and choose
+      <strong>Open</strong>, or allow it in System Settings → Privacy &amp; Security.
+    </p>
+  </div>
+</section>
+
 <section class="philosophy" id="local">
   <div class="wrap">
     <h2 class="phil-title">Nothing about this needs a server.</h2>
@@ -437,8 +485,7 @@
       <div class="fnote" style="margin-top:6px;">A personal, local-first telemetry app for RaceBox, RaceChrono, and GoPro karting sessions.</div>
     </div>
     <div class="flinks">
-      <a href="https://github.com/felipecabargas/KartChief">GitHub</a>
-      <a href="https://github.com/felipecabargas/KartChief/releases">Releases</a>
+      <a href="#download">Download</a>
     </div>
   </div>
 </footer>
