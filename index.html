@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Kart Chief — local-first karting telemetry</title>
+<meta name="description" content="Kart Chief imports RaceBox, RaceChrono, and GoPro karting sessions, breaks every lap down to the sector and the corner, and asks a locally-running AI to coach you — nothing leaves your machine." />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏁</text></svg>" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --ink: #131311;
+    --panel: #1c1c1a;
+    --panel-2: #232320;
+    --line: #34342f;
+    --yellow: #DFFF1A;
+    --yellow-dim: #B8D400;
+    --paper: #F4F4EF;
+    --ash: #9a9a8f;
+    --ash-dim: #6c6c62;
+    --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+    --display: 'Inter Tight', 'Inter', -apple-system, sans-serif;
+    --body: 'Inter', -apple-system, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    background: var(--ink);
+    color: var(--paper);
+    font-family: var(--body);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+
+  a { color: inherit; }
+
+  .wrap {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 32px;
+  }
+
+  /* ---------- nav ---------- */
+  nav.top {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(19, 19, 17, 0.86);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  nav.top .wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 64px;
+  }
+  .wordmark {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 19px;
+    letter-spacing: -0.01em;
+    color: var(--yellow);
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .wordmark .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--yellow); }
+  nav.top .links { display: flex; gap: 28px; font-size: 14px; }
+  nav.top .links a { text-decoration: none; color: var(--ash); transition: color 150ms ease; }
+  nav.top .links a:hover { color: var(--paper); }
+
+  /* ---------- hero ---------- */
+  header.hero {
+    padding: 96px 0 64px;
+    position: relative;
+  }
+  header.hero::before {
+    content: '';
+    position: absolute;
+    top: -120px;
+    left: 50%;
+    width: 900px;
+    height: 500px;
+    transform: translateX(-50%);
+    background: radial-gradient(closest-side, rgba(223,255,26,0.10), transparent 70%);
+    pointer-events: none;
+  }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--yellow-dim);
+    margin: 0 0 18px;
+  }
+  h1.headline {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: clamp(40px, 6vw, 68px);
+    line-height: 1.03;
+    letter-spacing: -0.02em;
+    margin: 0 0 24px;
+    max-width: 15ch;
+    text-wrap: balance;
+  }
+  h1.headline em {
+    font-style: normal;
+    color: var(--yellow);
+  }
+  p.sub {
+    font-size: clamp(16px, 2vw, 19px);
+    line-height: 1.6;
+    color: var(--ash);
+    max-width: 56ch;
+    margin: 0 0 36px;
+  }
+  .cta-row { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin-bottom: 72px; }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 13px 22px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 14px;
+    text-decoration: none;
+    transition: filter 150ms ease, transform 100ms ease;
+  }
+  .btn:hover { filter: brightness(1.08); }
+  .btn:active { transform: scale(0.98); }
+  .btn.primary { background: var(--yellow); color: #14150c; }
+  .btn.ghost { background: transparent; color: var(--paper); border: 1.5px solid var(--line); }
+
+  /* ---------- frame for screenshots ---------- */
+  figure.shot {
+    margin: 0;
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    box-shadow: 0 40px 80px -30px rgba(0,0,0,0.6);
+  }
+  figure.shot .chrome {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 11px 14px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+  }
+  figure.shot .chrome i {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: var(--line);
+  }
+  figure.shot img { display: block; width: 100%; height: auto; }
+
+  /* ---------- feature sections ---------- */
+  section.feature {
+    padding: 88px 0;
+    border-top: 1px solid var(--line);
+  }
+  .feature-grid {
+    display: grid;
+    grid-template-columns: 0.85fr 1.15fr;
+    gap: 56px;
+    align-items: center;
+  }
+  section.feature.reverse .feature-grid { grid-template-columns: 1.15fr 0.85fr; }
+  section.feature.reverse .feature-grid figure.shot { order: -1; }
+  .feature-num {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--yellow-dim);
+    margin: 0 0 14px;
+  }
+  h2.feature-title {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: clamp(24px, 3vw, 32px);
+    letter-spacing: -0.01em;
+    line-height: 1.15;
+    margin: 0 0 16px;
+    text-wrap: balance;
+  }
+  p.feature-body {
+    font-size: 16px;
+    line-height: 1.65;
+    color: var(--ash);
+    margin: 0;
+  }
+  p.feature-body strong { color: var(--paper); font-weight: 600; }
+  p.feature-body code {
+    font-family: var(--mono);
+    font-size: 0.9em;
+    background: var(--panel-2);
+    padding: 2px 6px;
+    border-radius: 4px;
+    color: var(--yellow-dim);
+  }
+
+  @media (max-width: 860px) {
+    .feature-grid, section.feature.reverse .feature-grid {
+      grid-template-columns: 1fr;
+      gap: 28px;
+    }
+    section.feature.reverse .feature-grid figure.shot { order: 0; }
+  }
+
+  /* ---------- philosophy ---------- */
+  section.philosophy {
+    padding: 96px 0;
+    border-top: 1px solid var(--line);
+    background: var(--panel);
+  }
+  section.philosophy .wrap { max-width: 780px; }
+  h2.phil-title {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: clamp(28px, 4vw, 40px);
+    letter-spacing: -0.015em;
+    margin: 0 0 28px;
+    text-wrap: balance;
+  }
+  .phil-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 20px; }
+  .phil-list li {
+    display: flex;
+    gap: 16px;
+    font-size: 16px;
+    line-height: 1.6;
+    color: var(--ash);
+  }
+  .phil-list .mark {
+    font-family: var(--mono);
+    color: var(--yellow);
+    flex-shrink: 0;
+  }
+  .phil-list strong { color: var(--paper); }
+
+  /* ---------- footer ---------- */
+  footer {
+    padding: 56px 0 72px;
+    border-top: 1px solid var(--line);
+  }
+  footer .wrap {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 20px;
+  }
+  footer .fmark {
+    font-family: var(--display);
+    font-weight: 700;
+    color: var(--yellow);
+    font-size: 15px;
+  }
+  footer .fnote {
+    font-size: 13px;
+    color: var(--ash-dim);
+    max-width: 40ch;
+    line-height: 1.5;
+  }
+  footer .flinks { display: flex; gap: 20px; font-size: 13px; }
+  footer .flinks a { color: var(--ash); text-decoration: none; }
+  footer .flinks a:hover { color: var(--paper); }
+</style>
+</head>
+<body>
+
+<nav class="top">
+  <div class="wrap">
+    <a class="wordmark" href="#top"><span class="dot"></span>Kart Chief</a>
+    <div class="links">
+      <a href="#lap-map">Analysis</a>
+      <a href="#ai-coach">AI coaching</a>
+      <a href="#local">Local-first</a>
+      <a href="https://github.com/felipecabargas/KartChief">GitHub</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <p class="eyebrow">Karting telemetry, on your machine</p>
+    <h1 class="headline">Your kart. Your data. <em>Your machine.</em></h1>
+    <p class="sub">
+      Kart Chief imports RaceBox, RaceChrono, and GoPro sessions, breaks every lap down to the
+      sector and the corner, and asks a locally-running AI to coach you — without a single byte
+      leaving your laptop.
+    </p>
+    <div class="cta-row">
+      <a class="btn primary" href="https://github.com/felipecabargas/KartChief">View on GitHub</a>
+      <a class="btn ghost" href="#ai-coach">See the AI coaching</a>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <figure class="shot" style="margin-bottom: 8px;">
+    <div class="chrome"><i></i><i></i><i></i></div>
+    <img src="images/session-review.png" alt="Kart Chief's automatic AI session review, showing pace trend, tire and grip evolution, driver consistency, and the key improvement area for a real 10-lap Holbæk session." />
+  </figure>
+  <p style="text-align:center; font-size:13px; color:var(--ash-dim); margin: 14px 0 0;">
+    Real output from a real 10-lap session — opened, not asked for.
+  </p>
+</div>
+
+<section class="feature" id="lap-map">
+  <div class="wrap">
+    <div class="feature-grid">
+      <div>
+        <p class="feature-num">01 — Session view</p>
+        <h2 class="feature-title">Every lap, every sector, on one map.</h2>
+        <p class="feature-body">
+          A speed-colored track map sits next to synced speed and lateral-G charts — hover either
+          one and the cursor moves across both. Pick any two laps and the delta, sector split, and
+          stats update instantly.
+        </p>
+      </div>
+      <figure class="shot">
+        <div class="chrome"><i></i><i></i><i></i></div>
+        <img src="images/lap-map-charts.png" alt="Session detail page showing a lap table, a speed-colored track map, and synced speed and lateral-G charts with hover value readouts, comparing lap 1 and lap 7 of a real session." />
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="feature reverse">
+  <div class="wrap">
+    <div class="feature-grid">
+      <div>
+        <p class="feature-num">02 — Sector zoom</p>
+        <h2 class="feature-title">Zoom straight to the corner that's costing you time.</h2>
+        <p class="feature-body">
+          Select a sector and the map, the charts, and the AI coaching all scope to just that
+          stretch of track — instead of hunting through a whole lap to find where <code>S2</code>
+          actually went wrong.
+        </p>
+      </div>
+      <figure class="shot">
+        <div class="chrome"><i></i><i></i><i></i></div>
+        <img src="images/sector-zoom.png" alt="The track map and telemetry charts zoomed to a single sector, showing only that stretch of the lap for two overlaid laps." />
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="feature" id="ai-coach">
+  <div class="wrap">
+    <div class="feature-grid">
+      <div>
+        <p class="feature-num">03 — AI coaching</p>
+        <h2 class="feature-title">Corner-by-corner coaching, not generic advice.</h2>
+        <p class="feature-body">
+          Pick two laps and a locally-running <strong>Ollama</strong> model gets the real numbers —
+          minimum speed at the three tightest corners, exit speed, and where the biggest time swing
+          actually happened — and answers under four fixed headings, grounded in your data instead
+          of "brake later."
+        </p>
+      </div>
+      <figure class="shot">
+        <div class="chrome"><i></i><i></i><i></i></div>
+        <img src="images/two-lap-coaching.png" alt="AI coaching feedback panel showing a corner-by-corner comparison between two laps, structured under Time Delta Analysis, Momentum and Minimum Speed, Input Smoothness, and Actionable Takeaway headings." />
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="feature reverse">
+  <div class="wrap">
+    <div class="feature-grid">
+      <div>
+        <p class="feature-num">04 — Session notes</p>
+        <h2 class="feature-title">Keep the story with the data.</h2>
+        <p class="feature-body">
+          Track temp, tire set, whether it was greasy on the exit of the hairpin — a plain notes
+          field on every session, so six months from now the numbers still have context.
+        </p>
+      </div>
+      <figure class="shot">
+        <div class="chrome"><i></i><i></i><i></i></div>
+        <img src="images/notes.png" alt="Session notes field at the bottom of the session detail page, with a textarea and a Save notes button." />
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="feature" id="import">
+  <div class="wrap">
+    <div class="feature-grid">
+      <div>
+        <p class="feature-num">05 — Import</p>
+        <h2 class="feature-title">RaceBox, RaceChrono, or a VBO file — it just knows.</h2>
+        <p class="feature-body">
+          Drop in a session and Kart Chief detects the format by content, not file extension.
+          Tracks are a real, reusable entity — no more typos splitting one track into three that
+          can't be compared. Search and sort the library as it grows.
+        </p>
+      </div>
+      <figure class="shot">
+        <div class="chrome"><i></i><i></i><i></i></div>
+        <img src="images/library.png" alt="Kart Chief's session library, searched down to a single real Holbæk session with 10 laps and a best lap of 1:36.529." />
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="philosophy" id="local">
+  <div class="wrap">
+    <h2 class="phil-title">Nothing about this needs a server.</h2>
+    <ul class="phil-list">
+      <li><span class="mark">→</span><span><strong>Every session lives in a SQLite file on your disk.</strong> No account, no sync, no subscription to keep the data readable.</span></li>
+      <li><span class="mark">→</span><span><strong>AI coaching runs through Ollama, on your machine.</strong> The prompt, the telemetry, and the response never touch a network you don't control.</span></li>
+      <li><span class="mark">→</span><span><strong>GoPro video syncs from the footage's own GPS timestamps.</strong> Link a clip and scrub the map — no upload, no cloud transcode.</span></li>
+      <li><span class="mark">→</span><span><strong>Built for one driver's actual data,</strong> not a fleet — every screenshot on this page is a real session, not a demo account.</span></li>
+    </ul>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <div class="fmark">Kart Chief</div>
+      <div class="fnote" style="margin-top:6px;">A personal, local-first telemetry app for RaceBox, RaceChrono, and GoPro karting sessions.</div>
+    </div>
+    <div class="flinks">
+      <a href="https://github.com/felipecabargas/KartChief">GitHub</a>
+      <a href="https://github.com/felipecabargas/KartChief/releases">Releases</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
